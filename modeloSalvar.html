@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Editor Markdown com Appwrite</title>
+<style>
+    :root {
+        --dark-blue: linear-gradient(135deg, #0f0f23 0%, #1a1a2e 50%, #16213e 100%);
+        --wine: linear-gradient(135deg, #4b0a0a 0%, #6b0c1e 50%, #3f0b14 100%);
+        --light-wine: linear-gradient(135deg, #3c0a24 0%, #5e0b35 50%, #3c0a24 100%);
+        --text-color: #f0f0f0;
+        --border-color: #4a148c;
+    }
+    body {
+        margin: 0;
+        height: 100vh;
+        background: var(--dark-blue);
+        color: var(--text-color);
+        font-family: Arial, sans-serif;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        padding: 20px;
+        box-sizing: border-box;
+    }
+    header {
+        font-size: 2rem;
+        margin-bottom: 20px;
+    }
+    #container {
+        background: var(--wine);
+        padding: 20px;
+        border-radius: 10px;
+        width: 90%;
+        max-width: 800px;
+        box-sizing: border-box;
+        box-shadow: 0 0 10px rgba(0,0,0,0.7);
+        display: flex;
+        flex-direction: column;
+    }
+    textarea {
+        width: 100%;
+        height: 400px;
+        background: #222;
+        border: 2px solid var(--border-color);
+        border-radius: 6px;
+        color: var(--text-color);
+        font-family: 'Courier New', Courier, monospace;
+        font-size: 1rem;
+        padding: 10px;
+        resize: vertical;
+        box-sizing: border-box;
+    }
+    button {
+        margin-top: 15px;
+        padding: 12px 20px;
+        background: var(--light-wine);
+        border: none;
+        border-radius: 6px;
+        color: var(--text-color);
+        font-weight: bold;
+        font-size: 1rem;
+        cursor: pointer;
+        transition: background 0.3s ease;
+        align-self: flex-end;
+    }
+    button:hover {
+        filter: brightness(1.2);
+    }
+    #status {
+        margin-top: 10px;
+        min-height: 24px;
+        font-size: 1rem;
+        color: #ffcc00;
+    }
+</style>
+</head>
+<body>
+
+<header>Editor Markdown com Appwrite</header>
+<div id="container">
+    <textarea id="editor" placeholder="Carregando arquivo..."></textarea>
+    <button id="saveBtn">Salvar</button>
+    <div id="status"></div>
+</div>
+
+<!-- Appwrite SDK 20.0.0 -->
+  <script src="https://cdn.jsdelivr.net/npm/appwrite@20.0.0"></script>
+
+  <script>
+    // Espera o SDK estar disponível
+    function initAppwrite() {
+      return new Promise((resolve, reject) => {
+        // Verifica se o objeto global está lá
+        if (typeof Appwrite !== 'undefined' || typeof appwrite !== 'undefined') {
+          resolve();
+        } else {
+          // tenta de novo daqui 100ms
+          setTimeout(() => {
+            initAppwrite().then(resolve).catch(reject);
+          }, 100);
+        }
+      });
+    }
+
+    (async () => {
+      await initAppwrite();
+
+      // Decide qual nome usar
+      const SDK = (typeof appwrite !== 'undefined') ? appwrite : Appwrite;
+
+      const client = new SDK.Client()
+        .setEndpoint('https://nyc.cloud.appwrite.io/v1')
+        .setProject('686a67d5003a1b4b1bf9');
+
+      const storage = new SDK.Storage(client);
+
+      const BUCKET_ID = '686aa77a002c60a625f9';
+      const FILE_ID = '68cd388800261705ab85';
+
+      const editor = document.getElementById('editor');
+      const saveBtn = document.getElementById('saveBtn');
+      const status = document.getElementById('status');
+
+      async function loadFile() {
+        status.textContent = "Carregando arquivo...";
+        try {
+          const downloadUrl = await storage.getFileDownload({
+            bucketId: BUCKET_ID,
+            fileId: FILE_ID
+          });
+          // downloadUrl é uma URL para baixar
+          const response = await fetch(downloadUrl);
+          const text = await response.text();
+          editor.value = text;
+          status.textContent = "Arquivo carregado.";
+        } catch (e) {
+          console.error(e);
+          status.textContent = "Erro ao carregar arquivo.";
+        }
+      }
+
+document.getElementById('saveBtn').addEventListener('click', async () => {
+    const status = document.getElementById('status');
+    const editor = document.getElementById('editor');
+
+    // Cria um objeto Blob a partir do conteúdo do editor
+    const fileContent = new Blob([editor.value], { type: 'text/plain' });
+    
+    // Cria um objeto File com o conteúdo e um nome de arquivo
+    const file = new File([fileContent], 'meu_arquivo_markdown.md', { type: 'text/plain' });
+
+    try {
+      status.textContent = "Enviando arquivo...";
+      const response = await storage.createFile(
+        BUCKET_ID,
+        Appwrite.ID.unique(),
+        file // Agora 'file' é um objeto File válido
+      );
+      console.log('Arquivo salvo com sucesso:', response);
+      status.textContent = `Novo arquivo criado! ID: ${response.$id}`;
+    } catch (error) {
+      console.error('Erro ao salvar arquivo:', error);
+      status.textContent = "Erro ao salvar o arquivo.";
+    }
+  });
+
+
+      loadFile();
+    })();
+  </script>
+</body>
+</html>
